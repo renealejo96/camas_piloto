@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Registro de Riego</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3"></script>
+  <script src="https://cdn.jsdelivr.net/npm/date-fns@3.6.0"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0"></script>
+</head>
+<body>
+  <main class="container">
+    <header>
+      <h1>🌱 Registro de Riego</h1>
+      <p class="subtitle">Sistema de captura de datos de fertirrigación</p>
+    </header>
+
+    {% if not firebase_ready %}
+      <div class="alert">⚠️ Configura FIREBASE_DB_URL y FIREBASE_CREDENTIALS en el archivo .env.</div>
+    {% endif %}
+
+    <!-- PESTAÑAS PRINCIPALES -->
+    <nav class="main-tabs">
+      <button type="button" class="tab-btn active" data-tab="registro">📝 Registro</button>
+      <button type="button" class="tab-btn" data-tab="graficos">📊 Gráficos</button>
+    </nav>
+
+    <!-- TAB: REGISTRO -->
+    <div class="tab-content active" data-tab-content="registro">
+    <section class="card card-form">
+      <h2>Nuevo registro</h2>
+      
+      <!-- Indicador de pasos -->
+      <div class="stepper">
+        <div class="step active" data-step="1">
+          <span class="step-number">1</span>
+          <span class="step-label">Contexto</span>
+        </div>
+        <div class="step-line"></div>
+        <div class="step" data-step="2">
+          <span class="step-number">2</span>
+          <span class="step-label">Inicial</span>
+        </div>
+        <div class="step-line"></div>
+        <div class="step" data-step="3">
+          <span class="step-number">3</span>
+          <span class="step-label">Final</span>
+        </div>
+        <div class="step-line"></div>
+        <div class="step" data-step="4">
+          <span class="step-number">4</span>
+          <span class="step-label">Confirmar</span>
+        </div>
+      </div>
+
+      <form id="registro-form">
+        <!-- PASO 1: CONTEXTO -->
+        <div class="step-panel active" data-panel="1">
+          <div class="panel-header">
+            <span class="panel-icon">📋</span>
+            <h3>Información del contexto</h3>
+            <p>Selecciona el bloque y datos generales del registro</p>
+          </div>
+          <div class="grid grid-context">
+            <label>
+              <span class="label-text">Semana</span>
+              <input type="number" name="semana" min="1" required />
+            </label>
+            <label>
+              <span class="label-text">Fecha</span>
+              <input type="date" name="fecha" required />
+            </label>
+            <label>
+              <span class="label-text">Bloque</span>
+              <select name="bloque" required></select>
+            </label>
+            <label>
+              <span class="label-text">Zona</span>
+              <select name="zona" required disabled></select>
+            </label>
+            <label id="parte-wrapper" class="hidden">
+              <span class="label-text">Parte</span>
+              <select name="parte">
+                <option value="">(Vacío)</option>
+                <option value="Alta">Parte alta</option>
+                <option value="Baja">Parte baja</option>
+              </select>
+            </label>
+            <label>
+              <span class="label-text">Cultivo</span>
+              <select name="cultivo" required></select>
+            </label>
+            <label>
+              <span class="label-text">Tiempo de riego (min)</span>
+              <select name="tiempo_riego" required>
+                <option value="7">7</option>
+                <option value="10">10</option>
+                <option value="15">15</option>
+              </select>
+            </label>
+          </div>
+          <div class="panel-actions">
+            <button type="button" class="btn-next" data-next="2">Continuar →</button>
+          </div>
+        </div>
+
+        <!-- PASO 2: MEDICIONES INICIAL -->
+        <div class="step-panel" data-panel="2">
+          <div class="panel-header panel-inicial">
+            <span class="panel-icon">🔵</span>
+            <h3>Mediciones INICIALES</h3>
+            <p>Registra los valores al inicio del riego</p>
+            <div class="bloque-badge" id="badge-inicial"></div>
+          </div>
+          <div class="grid grid-mediciones">
+            <label class="field-ph">
+              <span class="label-text">pH Inicial</span>
+              <input type="number" name="ph_inicial" step="0.01" required />
+              <span class="field-hint">Rango típico: 5.5 - 7.0</span>
+            </label>
+            <label class="field-ec">
+              <span class="label-text">Conductividad EC Inicial</span>
+              <input type="number" name="ec_inicial" step="0.01" required />
+              <span class="field-hint">mS/cm</span>
+            </label>
+            <label class="field-aforo">
+              <span class="label-text">Aforo Inicial</span>
+              <input type="number" name="aforo_inicial" step="0.01" required />
+              <span class="field-hint">L/min o mL</span>
+            </label>
+            <label class="field-presion">
+              <span class="label-text">Presión Inicial</span>
+              <input type="number" name="presion_inicial" step="0.01" required />
+              <span class="field-hint">PSI o bar</span>
+            </label>
+          </div>
+          <div class="panel-actions">
+            <button type="button" class="btn-back" data-prev="1">← Volver</button>
+            <button type="button" class="btn-next" data-next="3">Continuar →</button>
+          </div>
+        </div>
+
+        <!-- PASO 3: MEDICIONES FINAL -->
+        <div class="step-panel" data-panel="3">
+          <div class="panel-header panel-final">
+            <span class="panel-icon">🟢</span>
+            <h3>Mediciones FINALES</h3>
+            <p>Registra los valores al finalizar el riego</p>
+            <div class="bloque-badge" id="badge-final"></div>
+          </div>
+          <div class="grid grid-mediciones">
+            <label class="field-ph">
+              <span class="label-text">pH Final</span>
+              <input type="number" name="ph_final" step="0.01" required />
+              <span class="field-hint">Rango típico: 5.5 - 7.0</span>
+            </label>
+            <label class="field-ec">
+              <span class="label-text">Conductividad EC Final</span>
+              <input type="number" name="ec_final" step="0.01" required />
+              <span class="field-hint">mS/cm</span>
+            </label>
+            <label class="field-aforo">
+              <span class="label-text">Aforo Final</span>
+              <input type="number" name="aforo_final" step="0.01" required />
+              <span class="field-hint">L/min o mL</span>
+            </label>
+            <label class="field-presion">
+              <span class="label-text">Presión Final</span>
+              <input type="number" name="presion_final" step="0.01" required />
+              <span class="field-hint">PSI o bar</span>
+            </label>
+          </div>
+          <div class="panel-actions">
+            <button type="button" class="btn-back" data-prev="2">← Volver</button>
+            <button type="button" class="btn-next" data-next="4">Revisar →</button>
+          </div>
+        </div>
+
+        <!-- PASO 4: RESUMEN Y CONFIRMAR -->
+        <div class="step-panel" data-panel="4">
+          <div class="panel-header panel-confirm">
+            <span class="panel-icon">✅</span>
+            <h3>Confirmar registro</h3>
+            <p>Revisa los datos antes de guardar</p>
+          </div>
+          
+          <div class="summary-grid">
+            <div class="summary-section summary-context">
+              <h4>📋 Contexto</h4>
+              <div class="summary-row"><span>Semana:</span> <strong id="sum-semana">-</strong></div>
+              <div class="summary-row"><span>Fecha:</span> <strong id="sum-fecha">-</strong></div>
+              <div class="summary-row"><span>Bloque:</span> <strong id="sum-bloque">-</strong></div>
+              <div class="summary-row"><span>Zona:</span> <strong id="sum-zona">-</strong></div>
+              <div class="summary-row" id="sum-parte-row"><span>Parte:</span> <strong id="sum-parte">-</strong></div>
+              <div class="summary-row"><span>Cultivo:</span> <strong id="sum-cultivo">-</strong></div>
+              <div class="summary-row"><span>Tiempo riego:</span> <strong id="sum-tiempo">-</strong> min</div>
+            </div>
+            
+            <div class="summary-section summary-inicial">
+              <h4>🔵 Inicial</h4>
+              <div class="summary-row"><span>pH:</span> <strong id="sum-ph-ini">-</strong></div>
+              <div class="summary-row"><span>EC:</span> <strong id="sum-ec-ini">-</strong></div>
+              <div class="summary-row"><span>Aforo:</span> <strong id="sum-aforo-ini">-</strong></div>
+              <div class="summary-row"><span>Presión:</span> <strong id="sum-presion-ini">-</strong></div>
+            </div>
+            
+            <div class="summary-section summary-final">
+              <h4>🟢 Final</h4>
+              <div class="summary-row"><span>pH:</span> <strong id="sum-ph-fin">-</strong></div>
+              <div class="summary-row"><span>EC:</span> <strong id="sum-ec-fin">-</strong></div>
+              <div class="summary-row"><span>Aforo:</span> <strong id="sum-aforo-fin">-</strong></div>
+              <div class="summary-row"><span>Presión:</span> <strong id="sum-presion-fin">-</strong></div>
+            </div>
+          </div>
+          
+          <div class="panel-actions panel-actions-confirm">
+            <button type="button" class="btn-back" data-prev="3">← Volver</button>
+            <button type="submit" class="btn-submit">💾 Guardar registro</button>
+          </div>
+          <div id="form-status"></div>
+        </div>
+      </form>
+    </section>
+    </div>
+
+    <!-- TAB: GRÁFICOS -->
+    <div class="tab-content" data-tab-content="graficos">
+    <section class="card card-charts">
+      <h2>📊 Gráficos de conductividad (EC)</h2>
+      <div class="filters">
+        <label>
+          <span class="label-text">Semana</span>
+          <select name="f-semana"></select>
+        </label>
+        <label>
+          <span class="label-text">Zona</span>
+          <select name="f-zona"></select>
+        </label>
+        <label>
+          <span class="label-text">Bloque</span>
+          <select name="f-bloque"></select>
+        </label>
+        <label>
+          <span class="label-text">Cultivo</span>
+          <select name="f-cultivo"></select>
+        </label>
+        <button type="button" id="refresh" class="btn-refresh">🔄 Actualizar</button>
+      </div>
+
+      <!-- TABLA RESUMEN -->
+      <div class="table-section">
+        <h3>📋 Registros guardados</h3>
+        <div class="table-wrapper">
+          <table id="records-table">
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th>Semana</th>
+                <th>Bloque</th>
+                <th>Zona</th>
+                <th>Cultivo</th>
+                <th>pH Ini</th>
+                <th>pH Fin</th>
+                <th>EC Ini</th>
+                <th>EC Fin</th>
+                <th>Aforo Ini</th>
+                <th>Aforo Fin</th>
+                <th>Presión Ini</th>
+                <th>Presión Fin</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="records-tbody">
+              <tr><td colspan="14" class="no-data">Cargando registros...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- GRÁFICOS -->
+      <div class="charts">
+        <div class="chart-box">
+          <h3>EC por bloque</h3>
+          <canvas id="chart-bloque"></canvas>
+        </div>
+        <div class="chart-box">
+          <h3>EC por cultivo</h3>
+          <canvas id="chart-cultivo"></canvas>
+        </div>
+      </div>
+    </section>
+    </div>
+
+    <!-- MODAL DE EDICIÓN -->
+    <div id="edit-modal" class="modal hidden">
+      <div class="modal-backdrop"></div>
+      <div class="modal-content">
+        <div class="modal-header">
+          <h3>✏️ Editar registro</h3>
+          <button type="button" class="modal-close" id="modal-close">&times;</button>
+        </div>
+        <form id="edit-form">
+          <input type="hidden" name="edit-id" />
+          <div class="modal-grid">
+            <label>
+              <span class="label-text">Fecha</span>
+              <input type="date" name="edit-fecha" required />
+            </label>
+            <label>
+              <span class="label-text">Semana</span>
+              <input type="number" name="edit-semana" required />
+            </label>
+            <label>
+              <span class="label-text">Bloque</span>
+              <input type="text" name="edit-bloque" readonly />
+            </label>
+            <label>
+              <span class="label-text">Zona</span>
+              <input type="text" name="edit-zona" readonly />
+            </label>
+            <label>
+              <span class="label-text">Cultivo</span>
+              <select name="edit-cultivo" required></select>
+            </label>
+            <label>
+              <span class="label-text">Tiempo riego</span>
+              <select name="edit-tiempo_riego" required>
+                <option value="7">7</option>
+                <option value="10">10</option>
+                <option value="15">15</option>
+              </select>
+            </label>
+          </div>
+          <div class="modal-section modal-inicial">
+            <h4>🔵 Mediciones Iniciales</h4>
+            <div class="modal-grid">
+              <label>
+                <span class="label-text">pH Inicial</span>
+                <input type="number" name="edit-ph_inicial" step="0.01" required />
+              </label>
+              <label>
+                <span class="label-text">EC Inicial</span>
+                <input type="number" name="edit-ec_inicial" step="0.01" required />
+              </label>
+              <label>
+                <span class="label-text">Aforo Inicial</span>
+                <input type="number" name="edit-aforo_inicial" step="0.01" required />
+              </label>
+              <label>
+                <span class="label-text">Presión Inicial</span>
+                <input type="number" name="edit-presion_inicial" step="0.01" required />
+              </label>
+            </div>
+          </div>
+          <div class="modal-section modal-final">
+            <h4>🟢 Mediciones Finales</h4>
+            <div class="modal-grid">
+              <label>
+                <span class="label-text">pH Final</span>
+                <input type="number" name="edit-ph_final" step="0.01" required />
+              </label>
+              <label>
+                <span class="label-text">EC Final</span>
+                <input type="number" name="edit-ec_final" step="0.01" required />
+              </label>
+              <label>
+                <span class="label-text">Aforo Final</span>
+                <input type="number" name="edit-aforo_final" step="0.01" required />
+              </label>
+              <label>
+                <span class="label-text">Presión Final</span>
+                <input type="number" name="edit-presion_final" step="0.01" required />
+              </label>
+            </div>
+          </div>
+          <div class="modal-actions">
+            <button type="button" class="btn-back" id="modal-cancel">Cancelar</button>
+            <button type="submit" class="btn-submit">💾 Guardar cambios</button>
+          </div>
+          <div id="edit-status"></div>
+        </form>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    window.__INITIAL_OPTIONS__ = {{ options | tojson }};
+  </script>
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
