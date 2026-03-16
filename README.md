@@ -43,4 +43,4 @@ python app/app.py
    - `FIREBASE_DB_URL`: URL de tu Firebase Realtime Database
    - `FIREBASE_CREDENTIALS_JSON`: Contenido JSON de las credenciales (como string)
 3. Build command: `pip install -r requirements.txt`
-4. Start command: `gunicorn app.app:app`
+4. Start command: `gunicorn --bind 0.0.0.0:$PORT app.app:app`
